@@ -88,7 +88,7 @@ export const DISCIPLINAS_SECUNDARIA = [
   'Historia',
   'Formacion Cívica y Ética',
   'Tecnología',
-  'Educación Socioemocional - Tutoría',
+  'Tutoría / Educación Socioemocional',
   'Educación Física',
 ] as const;
 
