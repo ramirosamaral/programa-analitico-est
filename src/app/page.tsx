@@ -295,8 +295,20 @@ export default function ProgramaAnaliticoApp() {
 
   async function guardarPlaneacion(e: React.FormEvent) {
     e.preventDefault();
-    if (!perfil || !semanaId || gruposSeleccionados.length === 0) {
+    /*if (!perfil || !semanaId || gruposSeleccionados.length === 0) {
       alert('Selecciona una semana y al menos un grupo.');
+      return;
+    }*/
+   if (!perfil) {
+      alert('No se cargó tu perfil docente. Verifica que tu correo esté registrado y vinculado en Administración.');
+      return;
+    }
+    if (!semanaId) {
+      alert('Falta seleccionar una semana en el menú superior.');
+      return;
+    }
+    if (gruposSeleccionados.length === 0) {
+      alert('Marca al menos un grupo antes de publicar.');
       return;
     }
 
