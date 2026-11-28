@@ -73,6 +73,165 @@ export default function ProgramaAnaliticoApp() {
   const [cambiandoClave, setCambiandoClave] = useState(false);
   const [errorClave, setErrorClave] = useState('');
 
+//////////////////////////////////////////////////////////////////////////////////
+// Estados para gestión de semanas_escolares
+const [editandoSemanaId, setEditandoSemanaId] = useState<number | null>(null);
+const [codigoSem, setCodigoSem] = useState<string>('');
+const [mesPestanaSem, setMesPestanaSem] = useState<string>('');
+const [rangoFechasSem, setRangoFechasSem] = useState<string>('');
+const [actividadComunitariaSem, setActividadComunitariaSem] = useState<string>('');
+const [guardandoSemana, setGuardandoSemana] = useState<boolean>(false);
+
+function cargarSemanaEnFormulario(sem: any) {
+  setEditandoSemanaId(sem.id);
+  setCodigoSem(sem.codigo ?? '');
+  setMesPestanaSem(sem.mes_pestana ?? '');
+  setRangoFechasSem(sem.rango_fechas ?? '');
+  setActividadComunitariaSem(sem.actividad_comunitaria ?? '');
+}
+
+function limpiarFormSemana() {
+  setEditandoSemanaId(null);
+  setCodigoSem('');
+  setMesPestanaSem('');
+  setRangoFechasSem('');
+  setActividadComunitariaSem('');
+}
+
+async function guardarSemana(e: React.FormEvent) {
+  e.preventDefault();
+  if (!codigoSem.trim() || !rangoFechasSem.trim()) {
+    alert('El código y el rango de fechas son obligatorios.');
+    return;
+  }
+
+  setGuardandoSemana(true);
+
+  const payload = {
+    codigo: codigoSem.trim(),
+    mes_pestana: mesPestanaSem.trim(),
+    rango_fechas: rangoFechasSem.trim(),
+    actividad_comunitaria: actividadComunitariaSem.trim() || null,
+  };
+
+  if (editandoSemanaId) {
+    const { error } = await supabase
+      .from('semanas_escolares')
+      .update(payload)
+      .eq('id', editandoSemanaId);
+
+    if (error) {
+      alert(`Error al actualizar semana: ${error.message}`);
+      setGuardandoSemana(false);
+      return;
+    }
+    mostrarAviso('Semana escolar actualizada correctamente.');
+  } else {
+    const { error } = await supabase
+      .from('semanas_escolares')
+      .insert(payload);
+
+    if (error) {
+      alert(`Error al agregar semana: ${error.message}`);
+      setGuardandoSemana(false);
+      return;
+    }
+    mostrarAviso('Nueva semana agregada al calendario.');
+  }
+
+  setGuardandoSemana(false);
+  limpiarFormSemana();
+
+  // Refrescar lista de semanas en toda la aplicación
+  const { data } = await supabase
+    .from('semanas_escolares')
+    .select('*')
+    .order('id', { ascending: true });
+  if (data) setSemanas(data);
+}
+////////////////////////////////////////////////////////////////////////////////////
+  /*
+// Estados para gestión de semanas escolares
+const [editandoSemanaId, setEditandoSemanaId] = useState<number | null>(null);
+const [numSemana, setNumSemana] = useState<string>('');
+const [descSemana, setDescSemana] = useState<string>('');
+const [fechaInicioSem, setFechaInicioSem] = useState<string>('');
+const [fechaFinSem, setFechaFinSem] = useState<string>('');
+const [guardandoSemana, setGuardandoSemana] = useState<boolean>(false);
+
+function cargarSemanaEnFormulario(sem: any) {
+  setEditandoSemanaId(sem.id);
+  setNumSemana(String(sem.numero_semana ?? sem.numero ?? ''));
+  setDescSemana(sem.descripcion ?? sem.nombre ?? sem.etiqueta ?? '');
+  setFechaInicioSem(sem.fecha_inicio ?? '');
+  setFechaFinSem(sem.fecha_fin ?? '');
+}
+
+function limpiarFormSemana() {
+  setEditandoSemanaId(null);
+  setNumSemana('');
+  setDescSemana('');
+  setFechaInicioSem('');
+  setFechaFinSem('');
+}
+
+async function guardarSemana(e: React.FormEvent) {
+  e.preventDefault();
+  if (!descSemana.trim()) {
+    alert('Escribe una descripción o etiqueta para la semana.');
+    return;
+  }
+
+  setGuardandoSemana(true);
+  
+  // ⚠️ Ajusta estas llaves si la consulta del Paso 1 muestra nombres distintos (ej. 'nombre' en lugar de 'descripcion')
+  const payload = {
+    numero_semana: numSemana ? Number(numSemana) : null,
+    descripcion: descSemana.trim(),
+    fecha_inicio: fechaInicioSem || null,
+    fecha_fin: fechaFinSem || null,
+  };
+
+  if (editandoSemanaId) {
+    const { error } = await supabase
+      .from('semanas_escolares')
+      .update(payload)
+      .eq('id', editandoSemanaId);
+
+    if (error) {
+      alert(`Error al actualizar semana: ${error.message}`);
+      setGuardandoSemana(false);
+      return;
+    }
+    mostrarAviso('Semana escolar actualizada correctamente.');
+  } else {
+    const { error } = await supabase
+      .from('semanas_escolares')
+      .insert(payload);
+
+    if (error) {
+      alert(`Error al crear semana: ${error.message}`);
+      setGuardandoSemana(false);
+      return;
+    }
+    mostrarAviso('Nueva semana agregada al calendario.');
+  }
+
+  setGuardandoSemana(false);
+  limpiarFormSemana();
+
+  // Sincronizar el estado global de semanas en la app
+  const { data } = await supabase
+    .from('semanas_escolares')
+    .select('*')
+    .order('id', { ascending: true });
+  if (data) setSemanas(data);
+}
+
+
+
+////////////////////////////////////////////////////////////////////////////////////
+*/
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
@@ -500,6 +659,11 @@ export default function ProgramaAnaliticoApp() {
   const misPlaneaciones = planeacionesSemana.filter(
     (p) => p.docente_id === perfil?.id || (esCoordinador && p.disciplina === disciplina)
   );
+
+
+
+
+
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
@@ -959,6 +1123,122 @@ export default function ProgramaAnaliticoApp() {
             )}
           </>
         )}
+//////////////////////////////////////////////////////////////////////////////////
+
+<div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mt-6">
+  <h3 className="text-lg font-bold text-slate-800 mb-4">
+    Gestión de Semanas Escolares y Actividad Comunitaria
+  </h3>
+
+  <form onSubmit={guardarSemana} className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-6">
+    <div>
+      <label className="block text-xs font-semibold text-slate-600 mb-1">Código</label>
+      <input
+        type="text"
+        placeholder="Ej. S14"
+        value={codigoSem}
+        onChange={(e) => setCodigoSem(e.target.value)}
+        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+        required
+      />
+    </div>
+
+    <div>
+      <label className="block text-xs font-semibold text-slate-600 mb-1">Mes / Pestaña</label>
+      <input
+        type="text"
+        placeholder="Ej. Diciembre"
+        value={mesPestanaSem}
+        onChange={(e) => setMesPestanaSem(e.target.value)}
+        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+      />
+    </div>
+
+    <div className="md:col-span-2">
+      <label className="block text-xs font-semibold text-slate-600 mb-1">Rango de Fechas</label>
+      <input
+        type="text"
+        placeholder="Ej. 01 al 05 de diciembre de 2026"
+        value={rangoFechasSem}
+        onChange={(e) => setRangoFechasSem(e.target.value)}
+        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+        required
+      />
+    </div>
+
+    <div className="md:col-span-4">
+      <label className="block text-xs font-semibold text-slate-600 mb-1">
+        Actividad Comunitaria / Proyecto de Plantel (NEM)
+      </label>
+      <input
+        type="text"
+        placeholder="Ej. Campaña escolar de cultura digital y prevención..."
+        value={actividadComunitariaSem}
+        onChange={(e) => setActividadComunitariaSem(e.target.value)}
+        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+      />
+    </div>
+
+    <div className="md:col-span-4 flex gap-2 justify-end pt-1">
+      {editandoSemanaId && (
+        <button
+          type="button"
+          onClick={limpiarFormSemana}
+          className="px-4 py-2 text-sm rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50"
+        >
+          Cancelar edición
+        </button>
+      )}
+      <button
+        type="submit"
+        disabled={guardandoSemana}
+        className="px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+      >
+        {guardandoSemana
+          ? 'Guardando...'
+          : editandoSemanaId
+          ? 'Actualizar Semana'
+          : 'Agregar Nueva Semana'}
+      </button>
+    </div>
+  </form>
+
+  <div className="overflow-x-auto">
+    <table className="w-full text-sm text-left border-collapse">
+      <thead>
+        <tr className="border-b border-slate-200 text-slate-600 bg-slate-50">
+          <th className="py-2 px-3">Código</th>
+          <th className="py-2 px-3">Mes / Pestaña</th>
+          <th className="py-2 px-3">Rango de Fechas</th>
+          <th className="py-2 px-3">Actividad Comunitaria</th>
+          <th className="py-2 px-3 text-right">Acción</th>
+        </tr>
+      </thead>
+      <tbody>
+        {semanas.map((sem: any) => (
+          <tr key={sem.id} className="border-b border-slate-100 hover:bg-slate-50">
+            <td className="py-2 px-3 font-semibold text-slate-800">{sem.codigo}</td>
+            <td className="py-2 px-3">{sem.mes_pestana}</td>
+            <td className="py-2 px-3">{sem.rango_fechas}</td>
+            <td className="py-2 px-3 text-slate-600 max-w-xs truncate">
+              {sem.actividad_comunitaria || '—'}
+            </td>
+            <td className="py-2 px-3 text-right">
+              <button
+                type="button"
+                onClick={() => cargarSemanaEnFormulario(sem)}
+                className="text-blue-600 hover:underline font-medium"
+              >
+                Editar
+              </button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</div>
+///////////////////////////////////////////////////////////////////////////////////////////
       </main>
       {modalClaveAbierto && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
