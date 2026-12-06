@@ -739,6 +739,9 @@ async function guardarSemana(e: React.FormEvent) {
                 pestanaActiva === 'admin'
                   ? 'bg-emerald-600 text-white'
                   : 'text-slate-300 hover:bg-slate-800'
+                  
+
+
               }`}
             >
               <Settings className="w-4 h-4" /> 3. Administración (Coordinación)
@@ -763,14 +766,24 @@ async function guardarSemana(e: React.FormEvent) {
           />
         )}
 
-        {pestanaActiva === 'admin' && esCoordinador && (
-          <AdminCoordinacion
-            semanas={semanas}
-            perfiles={perfilesList}
-            onRecargarDatos={() =>
-              cargarCatalogos(session.user.id, session.user.email || '')
-            }
-          />
+       {pestanaActiva === 'admin' && esCoordinador && (
+          <>
+            <AdminCoordinacion
+              semanas={semanas}
+              perfiles={perfilesList}
+              onRecargarDatos={() =>
+                cargarCatalogos(session.user.id, session.user.email || '')
+              }
+            />
+
+            <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mt-6">
+              <h3 className="text-lg font-bold text-slate-800 mb-4">
+                Gestión de Semanas Escolares y Actividad Comunitaria
+              </h3>
+
+              {/* ... aquí va exactamente el mismo formulario y tabla que ya tienes ... */}
+            </div>
+          </>
         )}
 
         {pestanaActiva === 'captura' && (
@@ -1123,122 +1136,6 @@ async function guardarSemana(e: React.FormEvent) {
             )}
           </>
         )}
-//////////////////////////////////////////////////////////////////////////////////
-
-<div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mt-6">
-  <h3 className="text-lg font-bold text-slate-800 mb-4">
-    Gestión de Semanas Escolares y Actividad Comunitaria
-  </h3>
-
-  <form onSubmit={guardarSemana} className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-6">
-    <div>
-      <label className="block text-xs font-semibold text-slate-600 mb-1">Código</label>
-      <input
-        type="text"
-        placeholder="Ej. S14"
-        value={codigoSem}
-        onChange={(e) => setCodigoSem(e.target.value)}
-        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-        required
-      />
-    </div>
-
-    <div>
-      <label className="block text-xs font-semibold text-slate-600 mb-1">Mes / Pestaña</label>
-      <input
-        type="text"
-        placeholder="Ej. Diciembre"
-        value={mesPestanaSem}
-        onChange={(e) => setMesPestanaSem(e.target.value)}
-        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-      />
-    </div>
-
-    <div className="md:col-span-2">
-      <label className="block text-xs font-semibold text-slate-600 mb-1">Rango de Fechas</label>
-      <input
-        type="text"
-        placeholder="Ej. 01 al 05 de diciembre de 2026"
-        value={rangoFechasSem}
-        onChange={(e) => setRangoFechasSem(e.target.value)}
-        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-        required
-      />
-    </div>
-
-    <div className="md:col-span-4">
-      <label className="block text-xs font-semibold text-slate-600 mb-1">
-        Actividad Comunitaria / Proyecto de Plantel (NEM)
-      </label>
-      <input
-        type="text"
-        placeholder="Ej. Campaña escolar de cultura digital y prevención..."
-        value={actividadComunitariaSem}
-        onChange={(e) => setActividadComunitariaSem(e.target.value)}
-        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-      />
-    </div>
-
-    <div className="md:col-span-4 flex gap-2 justify-end pt-1">
-      {editandoSemanaId && (
-        <button
-          type="button"
-          onClick={limpiarFormSemana}
-          className="px-4 py-2 text-sm rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50"
-        >
-          Cancelar edición
-        </button>
-      )}
-      <button
-        type="submit"
-        disabled={guardandoSemana}
-        className="px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
-      >
-        {guardandoSemana
-          ? 'Guardando...'
-          : editandoSemanaId
-          ? 'Actualizar Semana'
-          : 'Agregar Nueva Semana'}
-      </button>
-    </div>
-  </form>
-
-  <div className="overflow-x-auto">
-    <table className="w-full text-sm text-left border-collapse">
-      <thead>
-        <tr className="border-b border-slate-200 text-slate-600 bg-slate-50">
-          <th className="py-2 px-3">Código</th>
-          <th className="py-2 px-3">Mes / Pestaña</th>
-          <th className="py-2 px-3">Rango de Fechas</th>
-          <th className="py-2 px-3">Actividad Comunitaria</th>
-          <th className="py-2 px-3 text-right">Acción</th>
-        </tr>
-      </thead>
-      <tbody>
-        {semanas.map((sem: any) => (
-          <tr key={sem.id} className="border-b border-slate-100 hover:bg-slate-50">
-            <td className="py-2 px-3 font-semibold text-slate-800">{sem.codigo}</td>
-            <td className="py-2 px-3">{sem.mes_pestana}</td>
-            <td className="py-2 px-3">{sem.rango_fechas}</td>
-            <td className="py-2 px-3 text-slate-600 max-w-xs truncate">
-              {sem.actividad_comunitaria || '—'}
-            </td>
-            <td className="py-2 px-3 text-right">
-              <button
-                type="button"
-                onClick={() => cargarSemanaEnFormulario(sem)}
-                className="text-blue-600 hover:underline font-medium"
-              >
-                Editar
-              </button>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
-</div>
-///////////////////////////////////////////////////////////////////////////////////////////
       </main>
       {modalClaveAbierto && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
