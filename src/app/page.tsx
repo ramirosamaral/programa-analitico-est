@@ -36,6 +36,24 @@ import {
   X,
 } from 'lucide-react';
 
+const DISCIPLINAS_POR_CAMPO: Record<string, string[]> = {
+  'Lenguajes': ['Español', 'Inglés', 'Artes'],
+  'Saberes y Pensamiento Científico': ['Matemáticas', 'Biología', 'Física', 'Química'],
+  'Ética, Naturaleza y Sociedades': ['Geografía', 'Historia', 'Formación Cívica y Ética'],
+  'De lo Humano y lo Comunitario': [
+    'Tecnología',
+    'Tutoría / Educación Socioemocional',
+    'Educación Física',
+  ],
+};
+
+function obtenerCampoDeDisciplina(nombreDisciplina: string): string | undefined {
+  const normalizada = nombreDisciplina.trim().toLowerCase().replace('quimica', 'química');
+  return Object.keys(DISCIPLINAS_POR_CAMPO).find((campo) =>
+    DISCIPLINAS_POR_CAMPO[campo].some((d) => d.toLowerCase() === normalizada)
+  );
+}
+
 export default function ProgramaAnaliticoApp() {
   const [session, setSession] = useState<Session | null>(null);
   const [emailInput, setEmailInput] = useState('');
@@ -285,7 +303,12 @@ async function guardarSemana(e: React.FormEvent) {
     const perf = listaPerf && listaPerf.length > 0 ? listaPerf[0] : null;
     if (perf) {
       setPerfil(perf);
-      if (perf.disciplina_principal) setDisciplina(perf.disciplina_principal);
+      if (perf.disciplina_principal) 
+        {
+          setDisciplina(perf.disciplina_principal);
+          const campoDetectado = obtenerCampoDeDisciplina(perf.disciplina_principal);
+        if (campoDetectado) setCampoFormativo(campoDetectado);
+        }
     }
 
     // 2. Cargar catálogos escolares
@@ -381,6 +404,13 @@ async function guardarSemana(e: React.FormEvent) {
   }
 
   function seleccionarContenidoCatalogo(idStr: string) {
+    setCampoFormativo(nuevoCampo);
+    const disponibles = DISCIPLINAS_POR_CAMPO[nuevoCampo] || [];
+    if (!disponibles.includes(disciplina)) {
+      setDisciplina(disponibles[0] || '');
+      setCatalogoId('');
+    }
+  
     const id = Number(idStr);
     setCatalogoId(id || '');
     const item = catalogo.find((c) => c.id === id);
@@ -661,8 +691,11 @@ async function guardarSemana(e: React.FormEvent) {
 );
   const semanaActual = semanas.find((s) => s.id === Number(semanaId));
   const catalogoFiltrado = catalogo.filter(
-    (c) => c.disciplina === disciplina && c.grado === gradoSeleccionado
-  );
+    (c) => c.disciplina === disciplina && c.grado === gradoSeleccionado  
+  )
+  const disciplinasFiltradas =
+    DISCIPLINAS_POR_CAMPO[campoFormativo] || Array.from(DISCIPLINAS_SECUNDARIA)
+  ;
   const gruposFiltrados = grupos.filter((g) => g.grado === gradoSeleccionado);
   const misPlaneaciones = planeacionesSemana.filter(
     (p) => p.docente_id === perfil?.id || (esCoordinador && p.disciplina === disciplina)
@@ -919,6 +952,42 @@ async function guardarSemana(e: React.FormEvent) {
 
         {pestanaActiva === 'captura' && (
           <>
+          <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    Campo Formativo
+                  </label>
+                  <select
+                    value={campoFormativo}
+                    onChange={(e) => manejarCambioCampoFormativo(e.target.value)}
+                    className="w-full p-2.5 rounded-xl border border-slate-300 text-sm"
+                  >
+                    {Object.keys(DISCIPLINAS_POR_CAMPO).map((cf) => (
+                      <option key={cf} value={cf}>
+                        {cf}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    Disciplina
+                  </label>
+                  <select
+                    value={disciplina}
+                    onChange={(e) => {
+                      setDisciplina(e.target.value);
+                      setCatalogoId('');
+                    }}
+                    className="w-full p-2.5 rounded-xl border border-slate-300 text-sm"
+                  >
+                    {disciplinasFiltradas.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
             <section className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
               <div className="grid md:grid-cols-3 gap-4">
                 <div>
