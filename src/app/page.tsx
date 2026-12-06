@@ -53,6 +53,16 @@ function obtenerCampoDeDisciplina(nombreDisciplina: string): string | undefined 
     DISCIPLINAS_POR_CAMPO[campo].some((d) => d.toLowerCase() === normalizada)
   );
 }
+const DISCIPLINAS_POR_CAMPO: Record<string, string[]> = {
+  'Lenguajes': ['Español', 'Inglés', 'Artes'],
+  'Saberes y Pensamiento Científico': ['Matemáticas', 'Biología', 'Física', 'Química'],
+  'Ética, Naturaleza y Sociedades': ['Geografía', 'Historia', 'Formación Cívica y Ética'],
+  'De lo Humano y lo Comunitario': [
+    'Tecnología',
+    'Tutoría / Educación Socioemocional',
+    'Educación Física',
+  ],
+};
 
 export default function ProgramaAnaliticoApp() {
   const [session, setSession] = useState<Session | null>(null);
@@ -692,6 +702,7 @@ async function guardarSemana(e: React.FormEvent) {
   const semanaActual = semanas.find((s) => s.id === Number(semanaId));
   const catalogoFiltrado = catalogo.filter(
     (c) => c.disciplina === disciplina && c.grado === gradoSeleccionado  
+  
   )
   const disciplinasFiltradas =
     DISCIPLINAS_POR_CAMPO[campoFormativo] || Array.from(DISCIPLINAS_SECUNDARIA)
@@ -700,6 +711,7 @@ async function guardarSemana(e: React.FormEvent) {
   const misPlaneaciones = planeacionesSemana.filter(
     (p) => p.docente_id === perfil?.id || (esCoordinador && p.disciplina === disciplina)
   );
+  const disciplinasFiltradas = DISCIPLINAS_POR_CAMPO[campoFormativo] || [];
 
 
 
@@ -958,7 +970,13 @@ async function guardarSemana(e: React.FormEvent) {
                   </label>
                   <select
                     value={campoFormativo}
-                    onChange={(e) => manejarCambioCampoFormativo(e.target.value)}
+                    onChange={(e) => {
+                      const nuevoCampo = e.target.value;
+                      setCampoFormativo(nuevoCampo);
+                      const disponibles = DISCIPLINAS_POR_CAMPO[nuevoCampo] || [];
+                      setDisciplina(disponibles[0] || '');
+                      setCatalogoId('');
+                    }}
                     className="w-full p-2.5 rounded-xl border border-slate-300 text-sm"
                   >
                     {Object.keys(DISCIPLINAS_POR_CAMPO).map((cf) => (
@@ -988,6 +1006,7 @@ async function guardarSemana(e: React.FormEvent) {
                     ))}
                   </select>
                 </div>
+
             <section className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
               <div className="grid md:grid-cols-3 gap-4">
                 <div>
