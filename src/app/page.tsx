@@ -5,9 +5,7 @@ import { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import ExcelJS from 'exceljs';
 import {
-  CAMPOS_FORMATIVOS,
   CatalogoNem,
-  DISCIPLINAS_SECUNDARIA,
   EJES_NEM,
   FilaExportacionExcel,
   Grupo,
@@ -47,23 +45,6 @@ const DISCIPLINAS_POR_CAMPO: Record<string, string[]> = {
   ],
 };
 
-function obtenerCampoDeDisciplina(nombreDisciplina: string): string | undefined {
-  const normalizada = nombreDisciplina.trim().toLowerCase().replace('quimica', 'química');
-  return Object.keys(DISCIPLINAS_POR_CAMPO).find((campo) =>
-    DISCIPLINAS_POR_CAMPO[campo].some((d) => d.toLowerCase() === normalizada)
-  );
-}
-const DISCIPLINAS_POR_CAMPO: Record<string, string[]> = {
-  'Lenguajes': ['Español', 'Inglés', 'Artes'],
-  'Saberes y Pensamiento Científico': ['Matemáticas', 'Biología', 'Física', 'Química'],
-  'Ética, Naturaleza y Sociedades': ['Geografía', 'Historia', 'Formación Cívica y Ética'],
-  'De lo Humano y lo Comunitario': [
-    'Tecnología',
-    'Tutoría / Educación Socioemocional',
-    'Educación Física',
-  ],
-};
-
 export default function ProgramaAnaliticoApp() {
   const [session, setSession] = useState<Session | null>(null);
   const [emailInput, setEmailInput] = useState('');
@@ -72,12 +53,14 @@ export default function ProgramaAnaliticoApp() {
   const [perfil, setPerfil] = useState<Perfil | null>(null);
   const [pestanaActiva, setPestanaActiva] = useState<'captura' | 'cte' | 'admin'>('captura');
 
+  // Catálogos y datos principales
   const [semanas, setSemanas] = useState<SemanaEscolar[]>([]);
   const [grupos, setGrupos] = useState<Grupo[]>([]);
   const [catalogo, setCatalogo] = useState<CatalogoNem[]>([]);
   const [perfilesList, setPerfilesList] = useState<Perfil[]>([]);
   const [planeacionesSemana, setPlaneacionesSemana] = useState<PlaneacionDetalle[]>([]);
 
+  // Estados del formulario de planeación
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [semanaId, setSemanaId] = useState<number>(0);
   const [campoFormativo, setCampoFormativo] = useState<string>('De lo Humano y lo Comunitario');
@@ -95,175 +78,22 @@ export default function ProgramaAnaliticoApp() {
   const [gruposSeleccionados, setGruposSeleccionados] = useState<number[]>([]);
   const [guardando, setGuardando] = useState(false);
   const [notificacion, setNotificacion] = useState('');
+
+  // Estados de cambio de contraseña
   const [modalClaveAbierto, setModalClaveAbierto] = useState(false);
   const [nuevaClave, setNuevaClave] = useState('');
   const [confirmarClave, setConfirmarClave] = useState('');
   const [cambiandoClave, setCambiandoClave] = useState(false);
   const [errorClave, setErrorClave] = useState('');
 
-//////////////////////////////////////////////////////////////////////////////////
-// Estados para gestión de semanas_escolares
-const [editandoSemanaId, setEditandoSemanaId] = useState<number | null>(null);
-const [codigoSem, setCodigoSem] = useState<string>('');
-const [mesPestanaSem, setMesPestanaSem] = useState<string>('');
-const [rangoFechasSem, setRangoFechasSem] = useState<string>('');
-const [actividadComunitariaSem, setActividadComunitariaSem] = useState<string>('');
-const [guardandoSemana, setGuardandoSemana] = useState<boolean>(false);
+  // Estados de gestión de semanas escolares
+  const [editandoSemanaId, setEditandoSemanaId] = useState<number | null>(null);
+  const [codigoSem, setCodigoSem] = useState('');
+  const [mesPestanaSem, setMesPestanaSem] = useState('');
+  const [rangoFechasSem, setRangoFechasSem] = useState('');
+  const [actividadComunitariaSem, setActividadComunitariaSem] = useState('');
+  const [guardandoSemana, setGuardandoSemana] = useState(false);
 
-function cargarSemanaEnFormulario(sem: any) {
-  setEditandoSemanaId(sem.id);
-  setCodigoSem(sem.codigo ?? '');
-  setMesPestanaSem(sem.mes_pestana ?? '');
-  setRangoFechasSem(sem.rango_fechas ?? '');
-  setActividadComunitariaSem(sem.actividad_comunitaria ?? '');
-}
-
-function limpiarFormSemana() {
-  setEditandoSemanaId(null);
-  setCodigoSem('');
-  setMesPestanaSem('');
-  setRangoFechasSem('');
-  setActividadComunitariaSem('');
-}
-
-async function guardarSemana(e: React.FormEvent) {
-  e.preventDefault();
-  if (!codigoSem.trim() || !rangoFechasSem.trim()) {
-    alert('El código y el rango de fechas son obligatorios.');
-    return;
-  }
-
-  setGuardandoSemana(true);
-
-  const payload = {
-    codigo: codigoSem.trim(),
-    mes_pestana: mesPestanaSem.trim(),
-    rango_fechas: rangoFechasSem.trim(),
-    actividad_comunitaria: actividadComunitariaSem.trim() || null,
-  };
-
-  if (editandoSemanaId) {
-    const { error } = await supabase
-      .from('semanas_escolares')
-      .update(payload)
-      .eq('id', editandoSemanaId);
-
-    if (error) {
-      alert(`Error al actualizar semana: ${error.message}`);
-      setGuardandoSemana(false);
-      return;
-    }
-    mostrarAviso('Semana escolar actualizada correctamente.');
-  } else {
-    const { error } = await supabase
-      .from('semanas_escolares')
-      .insert(payload);
-
-    if (error) {
-      alert(`Error al agregar semana: ${error.message}`);
-      setGuardandoSemana(false);
-      return;
-    }
-    mostrarAviso('Nueva semana agregada al calendario.');
-  }
-
-  setGuardandoSemana(false);
-  limpiarFormSemana();
-
-  if (session?.user) {
-    await cargarCatalogos(session.user.id, session.user.email || '');
-  }
-
-  // Refrescar lista de semanas en toda la aplicación
-  const { data } = await supabase
-    .from('semanas_escolares')
-    .select('*')
-    .order('id', { ascending: true });
-  if (data) setSemanas(data);
-}
-////////////////////////////////////////////////////////////////////////////////////
-  /*
-// Estados para gestión de semanas escolares
-const [editandoSemanaId, setEditandoSemanaId] = useState<number | null>(null);
-const [numSemana, setNumSemana] = useState<string>('');
-const [descSemana, setDescSemana] = useState<string>('');
-const [fechaInicioSem, setFechaInicioSem] = useState<string>('');
-const [fechaFinSem, setFechaFinSem] = useState<string>('');
-const [guardandoSemana, setGuardandoSemana] = useState<boolean>(false);
-
-function cargarSemanaEnFormulario(sem: any) {
-  setEditandoSemanaId(sem.id);
-  setNumSemana(String(sem.numero_semana ?? sem.numero ?? ''));
-  setDescSemana(sem.descripcion ?? sem.nombre ?? sem.etiqueta ?? '');
-  setFechaInicioSem(sem.fecha_inicio ?? '');
-  setFechaFinSem(sem.fecha_fin ?? '');
-}
-
-function limpiarFormSemana() {
-  setEditandoSemanaId(null);
-  setNumSemana('');
-  setDescSemana('');
-  setFechaInicioSem('');
-  setFechaFinSem('');
-}
-
-async function guardarSemana(e: React.FormEvent) {
-  e.preventDefault();
-  if (!descSemana.trim()) {
-    alert('Escribe una descripción o etiqueta para la semana.');
-    return;
-  }
-
-  setGuardandoSemana(true);
-  
-  // ⚠️ Ajusta estas llaves si la consulta del Paso 1 muestra nombres distintos (ej. 'nombre' en lugar de 'descripcion')
-  const payload = {
-    numero_semana: numSemana ? Number(numSemana) : null,
-    descripcion: descSemana.trim(),
-    fecha_inicio: fechaInicioSem || null,
-    fecha_fin: fechaFinSem || null,
-  };
-
-  if (editandoSemanaId) {
-    const { error } = await supabase
-      .from('semanas_escolares')
-      .update(payload)
-      .eq('id', editandoSemanaId);
-
-    if (error) {
-      alert(`Error al actualizar semana: ${error.message}`);
-      setGuardandoSemana(false);
-      return;
-    }
-    mostrarAviso('Semana escolar actualizada correctamente.');
-  } else {
-    const { error } = await supabase
-      .from('semanas_escolares')
-      .insert(payload);
-
-    if (error) {
-      alert(`Error al crear semana: ${error.message}`);
-      setGuardandoSemana(false);
-      return;
-    }
-    mostrarAviso('Nueva semana agregada al calendario.');
-  }
-
-  setGuardandoSemana(false);
-  limpiarFormSemana();
-
-  // Sincronizar el estado global de semanas en la app
-  const { data } = await supabase
-    .from('semanas_escolares')
-    .select('*')
-    .order('id', { ascending: true });
-  if (data) setSemanas(data);
-}
-
-
-
-////////////////////////////////////////////////////////////////////////////////////
-*/
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
@@ -287,15 +117,14 @@ async function guardarSemana(e: React.FormEvent) {
       cargarPlaneacionesPorSemana(semanaId);
     }
   }, [semanaId]);
+
   async function cargarCatalogos(userId: string, correo: string) {
-    // 1. Buscar perfil directamente por UUID de sesión (sin .or() ni .maybeSingle())
     let { data: listaPerf, error: errPerf } = await supabase
       .from('perfiles')
       .select('*')
       .eq('auth_user_id', userId)
       .limit(1);
 
-    // Respaldo por correo si es el primer inicio de sesión del docente
     if ((!listaPerf || listaPerf.length === 0) && correo) {
       const resCorreo = await supabase
         .from('perfiles')
@@ -313,15 +142,8 @@ async function guardarSemana(e: React.FormEvent) {
     const perf = listaPerf && listaPerf.length > 0 ? listaPerf[0] : null;
     if (perf) {
       setPerfil(perf);
-      if (perf.disciplina_principal) 
-        {
-          setDisciplina(perf.disciplina_principal);
-          const campoDetectado = obtenerCampoDeDisciplina(perf.disciplina_principal);
-        if (campoDetectado) setCampoFormativo(campoDetectado);
-        }
     }
 
-    // 2. Cargar catálogos escolares
     const [{ data: sem }, { data: grp }, { data: cat }, { data: allPerf }] = await Promise.all([
       supabase.from('semanas_escolares').select('*').order('codigo'),
       supabase.from('grupos').select('*').order('nombre'),
@@ -337,33 +159,6 @@ async function guardarSemana(e: React.FormEvent) {
     if (cat) setCatalogo(cat);
     if (allPerf) setPerfilesList(allPerf);
   }
-
-   /*async function cargarCatalogos(userId: string, correo: string) {
-    const [{ data: perf }, { data: sem }, { data: grp }, { data: cat }, { data: allPerf }] =
-      await Promise.all([
-        supabase
-          .from('perfiles')
-          .select('*')
-          .or(`auth_user_id.eq.${userId},correo.ilike.${correo.trim()}`)
-          .maybeSingle(),
-        supabase.from('semanas_escolares').select('*').order('codigo'),
-        supabase.from('grupos').select('*').order('nombre'),
-        supabase.from('catalogo_nem').select('*').order('disciplina'),
-        supabase.from('perfiles').select('*').order('nombre_completo'),
-      ]);
-
-    if (perf) {
-      setPerfil(perf);
-      if (perf.disciplina_principal) setDisciplina(perf.disciplina_principal);
-    }
-    if (sem && sem.length > 0) {
-      setSemanas(sem);
-      setSemanaId((prev) => prev || sem[sem.length - 1].id);
-    }
-    if (grp) setGrupos(grp);
-    if (cat) setCatalogo(cat);
-    if (allPerf) setPerfilesList(allPerf);
-  }  */
 
   async function cargarPlaneacionesPorSemana(idSemana: number) {
     const { data } = await supabase
@@ -382,6 +177,67 @@ async function guardarSemana(e: React.FormEvent) {
     if (data) setPlaneacionesSemana(data as PlaneacionDetalle[]);
   }
 
+  function mostrarAviso(msg: string) {
+    setNotificacion(msg);
+    setTimeout(() => setNotificacion(''), 5000);
+  }
+
+  // Gestión de semanas escolares (Coordinación)
+  function cargarSemanaEnFormulario(sem: SemanaEscolar) {
+    setEditandoSemanaId(sem.id);
+    setCodigoSem(sem.codigo ?? '');
+    setMesPestanaSem(sem.mes_pestana ?? '');
+    setRangoFechasSem(sem.rango_fechas ?? '');
+    setActividadComunitariaSem(sem.actividad_comunitaria ?? '');
+  }
+
+  function limpiarFormSemana() {
+    setEditandoSemanaId(null);
+    setCodigoSem('');
+    setMesPestanaSem('');
+    setRangoFechasSem('');
+    setActividadComunitariaSem('');
+  }
+
+  async function guardarSemana(e: React.FormEvent) {
+    e.preventDefault();
+    if (!codigoSem.trim() || !rangoFechasSem.trim()) {
+      alert('El código y el rango de fechas son obligatorios.');
+      return;
+    }
+
+    setGuardandoSemana(true);
+    const payload = {
+      codigo: codigoSem.trim(),
+      mes_pestana: mesPestanaSem.trim(),
+      rango_fechas: rangoFechasSem.trim(),
+      actividad_comunitaria: actividadComunitariaSem.trim() || null,
+    };
+
+    const { error } = editandoSemanaId
+      ? await supabase.from('semanas_escolares').update(payload).eq('id', editandoSemanaId)
+      : await supabase.from('semanas_escolares').insert(payload);
+
+    setGuardandoSemana(false);
+
+    if (error) {
+      alert(`Error al guardar semana: ${error.message}`);
+      return;
+    }
+
+    mostrarAviso(
+      editandoSemanaId
+        ? 'Semana escolar actualizada correctamente.'
+        : 'Nueva semana agregada al calendario.'
+    );
+    limpiarFormSemana();
+
+    if (session?.user) {
+      await cargarCatalogos(session.user.id, session.user.email || '');
+    }
+  }
+
+  // Autenticación
   async function iniciarConPassword(e: React.FormEvent) {
     e.preventDefault();
     setAuthMsg('Verificando credenciales...');
@@ -389,11 +245,7 @@ async function guardarSemana(e: React.FormEvent) {
       email: emailInput.trim(),
       password: passwordInput,
     });
-    if (error) {
-      setAuthMsg(`Error de acceso: ${error.message}`);
-    } else {
-      setAuthMsg('');
-    }
+    setAuthMsg(error ? `Error de acceso: ${error.message}` : '');
   }
 
   async function enviarMagicLink() {
@@ -413,14 +265,35 @@ async function guardarSemana(e: React.FormEvent) {
     );
   }
 
-  function seleccionarContenidoCatalogo(idStr: string) {
-    setCampoFormativo(nuevoCampo);
-    const disponibles = DISCIPLINAS_POR_CAMPO[nuevoCampo] || [];
-    if (!disponibles.includes(disciplina)) {
-      setDisciplina(disponibles[0] || '');
-      setCatalogoId('');
+  async function actualizarPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorClave('');
+
+    if (nuevaClave.length < 6) {
+      setErrorClave('La contraseña debe tener al menos 6 caracteres.');
+      return;
     }
-  
+    if (nuevaClave !== confirmarClave) {
+      setErrorClave('Las contraseñas no coinciden.');
+      return;
+    }
+
+    setCambiandoClave(true);
+    const { error } = await supabase.auth.updateUser({ password: nuevaClave });
+    setCambiandoClave(false);
+
+    if (error) {
+      setErrorClave(`No se pudo actualizar: ${error.message}`);
+    } else {
+      setNuevaClave('');
+      setConfirmarClave('');
+      setModalClaveAbierto(false);
+      mostrarAviso('Tu contraseña ha sido actualizada correctamente.');
+    }
+  }
+
+  // Planeación semanal (CRUD)
+  function seleccionarContenidoCatalogo(idStr: string) {
     const id = Number(idStr);
     setCatalogoId(id || '');
     const item = catalogo.find((c) => c.id === id);
@@ -465,45 +338,10 @@ async function guardarSemana(e: React.FormEvent) {
     }
   }
 
-  function mostrarAviso(msg: string) {
-    setNotificacion(msg);
-    setTimeout(() => setNotificacion(''), 5000);
-  }
-  async function actualizarPassword(e: React.FormEvent) {
-    e.preventDefault();
-    setErrorClave('');
-
-    if (nuevaClave.length < 6) {
-      setErrorClave('La contraseña debe tener al menos 6 caracteres.');
-      return;
-    }
-    if (nuevaClave !== confirmarClave) {
-      setErrorClave('Las contraseñas no coinciden.');
-      return;
-    }
-
-    setCambiandoClave(true);
-    const { error } = await supabase.auth.updateUser({ password: nuevaClave });
-    setCambiandoClave(false);
-
-    if (error) {
-      setErrorClave(`No se pudo actualizar: ${error.message}`);
-    } else {
-      setNuevaClave('');
-      setConfirmarClave('');
-      setModalClaveAbierto(false);
-      mostrarAviso('Tu contraseña ha sido actualizada correctamente.');
-    }
-  }
-
   async function guardarPlaneacion(e: React.FormEvent) {
     e.preventDefault();
-    /*if (!perfil || !semanaId || gruposSeleccionados.length === 0) {
-      alert('Selecciona una semana y al menos un grupo.');
-      return;
-    }*/
-   if (!perfil) {
-      alert('No se cargó tu perfil docente. Verifica que tu correo esté registrado y vinculado en Administración.');
+    if (!perfil) {
+      alert('No se cargó tu perfil docente. Verifica que tu correo esté registrado en Administración.');
       return;
     }
     if (!semanaId) {
@@ -589,6 +427,7 @@ async function guardarSemana(e: React.FormEvent) {
 
   async function exportarExcelOficial() {
     if (!esCoordinador) return;
+
     const { data, error } = await supabase
       .from('vista_exportacion_excel')
       .select('*')
@@ -695,28 +534,19 @@ async function guardarSemana(e: React.FormEvent) {
     );
   }
 
-  /*const esCoordinador = perfil?.rol === 'coordinador'|| perfil?.rol === 'directivo';*/
+  // Datos derivados para la vista activa
   const esCoordinador = ['coordinador', 'directivo'].includes(
-  String(perfil?.rol || '').trim().toLowerCase()
-);
+    String(perfil?.rol || '').trim().toLowerCase()
+  );
   const semanaActual = semanas.find((s) => s.id === Number(semanaId));
+  const disciplinasFiltradas = DISCIPLINAS_POR_CAMPO[campoFormativo] || [];
   const catalogoFiltrado = catalogo.filter(
-    (c) => c.disciplina === disciplina && c.grado === gradoSeleccionado  
-  
-  )
-  const disciplinasFiltradas =
-    DISCIPLINAS_POR_CAMPO[campoFormativo] || Array.from(DISCIPLINAS_SECUNDARIA)
-  ;
+    (c) => c.disciplina === disciplina && c.grado === gradoSeleccionado
+  );
   const gruposFiltrados = grupos.filter((g) => g.grado === gradoSeleccionado);
   const misPlaneaciones = planeacionesSemana.filter(
     (p) => p.docente_id === perfil?.id || (esCoordinador && p.disciplina === disciplina)
   );
-  const disciplinasFiltradas = DISCIPLINAS_POR_CAMPO[campoFormativo] || [];
-
-
-
-
-
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
@@ -735,12 +565,12 @@ async function guardarSemana(e: React.FormEvent) {
 
           <div className="flex flex-wrap items-center gap-2">
             {esCoordinador && (
-            <button
-              onClick={exportarExcelOficial}
-              className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded-xl text-xs font-bold transition shadow"
-            >
-              <Download className="w-4 h-4" /> Exportar Excel Oficial
-            </button>
+              <button
+                onClick={exportarExcelOficial}
+                className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded-xl text-xs font-bold transition shadow"
+              >
+                <Download className="w-4 h-4" /> Exportar Excel Oficial
+              </button>
             )}
             <button
               type="button"
@@ -794,9 +624,6 @@ async function guardarSemana(e: React.FormEvent) {
                 pestanaActiva === 'admin'
                   ? 'bg-emerald-600 text-white'
                   : 'text-slate-300 hover:bg-slate-800'
-                  
-
-
               }`}
             >
               <Settings className="w-4 h-4" /> 3. Administración (Coordinación)
@@ -821,7 +648,7 @@ async function guardarSemana(e: React.FormEvent) {
           />
         )}
 
-       {pestanaActiva === 'admin' && esCoordinador && (
+        {pestanaActiva === 'admin' && esCoordinador && (
           <>
             <AdminCoordinacion
               semanas={semanas}
@@ -964,7 +791,26 @@ async function guardarSemana(e: React.FormEvent) {
 
         {pestanaActiva === 'captura' && (
           <>
-          <div>
+            <section className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+              <div className="grid md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    <Calendar className="w-3.5 h-3.5 inline mr-1" /> Semana de trabajo
+                  </label>
+                  <select
+                    value={semanaId}
+                    onChange={(e) => setSemanaId(Number(e.target.value))}
+                    className="w-full p-2.5 rounded-xl border border-slate-300 bg-slate-50 font-semibold text-sm"
+                  >
+                    {semanas.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.codigo} ({s.rango_fechas}) — {s.mes_pestana}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
                   <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
                     Campo Formativo
                   </label>
@@ -1000,59 +846,6 @@ async function guardarSemana(e: React.FormEvent) {
                     className="w-full p-2.5 rounded-xl border border-slate-300 text-sm"
                   >
                     {disciplinasFiltradas.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-            <section className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
-              <div className="grid md:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    <Calendar className="w-3.5 h-3.5 inline mr-1" /> Semana de trabajo
-                  </label>
-                  <select
-                    value={semanaId}
-                    onChange={(e) => setSemanaId(Number(e.target.value))}
-                    className="w-full p-2.5 rounded-xl border border-slate-300 bg-slate-50 font-semibold text-sm"
-                  >
-                    {semanas.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.codigo} ({s.rango_fechas}) — {s.mes_pestana}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    Campo Formativo
-                  </label>
-                  <select
-                    value={campoFormativo}
-                    onChange={(e) => setCampoFormativo(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-slate-300 text-sm"
-                  >
-                    {CAMPOS_FORMATIVOS.map((cf) => (
-                      <option key={cf} value={cf}>
-                        {cf}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
-                    Disciplina
-                  </label>
-                  <select
-                    value={disciplina}
-                    onChange={(e) => setDisciplina(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-slate-300 text-sm"
-                  >
-                    {DISCIPLINAS_SECUNDARIA.map((d) => (
                       <option key={d} value={d}>
                         {d}
                       </option>
@@ -1356,6 +1149,7 @@ async function guardarSemana(e: React.FormEvent) {
           </>
         )}
       </main>
+
       {modalClaveAbierto && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white border border-slate-200 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
