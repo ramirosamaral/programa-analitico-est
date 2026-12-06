@@ -650,7 +650,10 @@ async function guardarSemana(e: React.FormEvent) {
     );
   }
 
-  const esCoordinador = perfil?.rol === 'coordinador' || perfil?.rol === 'directivo';
+  /*const esCoordinador = perfil?.rol === 'coordinador'|| perfil?.rol === 'directivo';*/
+  const esCoordinador = ['coordinador', 'directivo'].includes(
+  String(perfil?.rol || '').trim().toLowerCase()
+);
   const semanaActual = semanas.find((s) => s.id === Number(semanaId));
   const catalogoFiltrado = catalogo.filter(
     (c) => c.disciplina === disciplina && c.grado === gradoSeleccionado
@@ -781,7 +784,6 @@ async function guardarSemana(e: React.FormEvent) {
                 Gestión de Semanas Escolares y Actividad Comunitaria
               </h3>
 
-              {/* ... aquí va exactamente el mismo formulario y tabla que ya tienes ... */}
             </div>
           </>
         )}
