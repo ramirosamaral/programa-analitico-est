@@ -3,15 +3,21 @@
 import React, { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { DISCIPLINAS_SECUNDARIA, Perfil, SemanaEscolar } from '@/types/nem';
-import { CalendarPlus, UserPlus, Users } from 'lucide-react';
+import { CalendarPlus, Search, Trash2, UserPlus, Users } from 'lucide-react';
 
 interface Props {
   semanas: SemanaEscolar[];
   perfiles: Perfil[];
   onRecargarDatos: () => Promise<void>;
+  perfilActualId?: string;
 }
 
-export default function AdminCoordinacion({ semanas, perfiles, onRecargarDatos }: Props) {
+export default function AdminCoordinacion({
+  semanas,
+  perfiles,
+  onRecargarDatos,
+  perfilActualId,
+}: Props) {
   const [codigo, setCodigo] = useState('_14');
   const [mesPestana, setMesPestana] = useState('PA-Diciembre');
   const [rangoFechas, setRangoFechas] = useState('');
@@ -23,6 +29,17 @@ export default function AdminCoordinacion({ semanas, perfiles, onRecargarDatos }
   const [disciplinaDocente, setDisciplinaDocente] = useState<string>('Tecnología');
   const [rolDocente, setRolDocente] = useState<'docente' | 'coordinador' | 'directivo'>('docente');
   const [guardandoDocente, setGuardandoDocente] = useState(false);
+
+  // Estados para búsqueda, cambio de rol y eliminación de cuentas
+  const [busquedaDocente, setBusquedaDocente] = useState('');
+  const [procesandoId, setProcesandoId] = useState<string | null>(null);
+
+  const perfilesFiltrados = perfiles.filter(
+    (p) =>
+      p.nombre_completo?.toLowerCase().includes(busquedaDocente.toLowerCase()) ||
+      p.correo?.toLowerCase().includes(busquedaDocente.toLowerCase()) ||
+      p.disciplina_principal?.toLowerCase().includes(busquedaDocente.toLowerCase())
+  );
 
   async function crearSemana(e: React.FormEvent) {
     e.preventDefault();
@@ -70,8 +87,62 @@ export default function AdminCoordinacion({ semanas, perfiles, onRecargarDatos }
     }
   }
 
+  async function cambiarRolUsuario(
+    usuario: Perfil,
+    nuevoRol: 'docente' | 'coordinador' | 'directivo'
+  ) {
+    if (usuario.rol === nuevoRol) return;
+
+    const confirmar = confirm(
+      `¿Confirmas cambiar el rol de "${usuario.nombre_completo}" a ${nuevoRol.toUpperCase()}?`
+    );
+    if (!confirmar) return;
+
+    setProcesandoId(usuario.id);
+    const { error } = await supabase
+      .from('perfiles')
+      .update({ rol: nuevoRol })
+      .eq('id', usuario.id);
+    setProcesandoId(null);
+
+    if (error) {
+      alert(`Error al actualizar rol: ${error.message}`);
+    } else {
+      await onRecargarDatos();
+    }
+  }
+
+  async function eliminarCuentaUsuario(usuario: Perfil) {
+    if (perfilActualId && usuario.id === perfilActualId) {
+      alert('Por seguridad, no puedes eliminar tu propia cuenta activa.');
+      return;
+    }
+
+    const confirmar = confirm(
+      `⚠️ ¿Eliminar la cuenta autorizada de "${usuario.nombre_completo}" (${usuario.correo})?\n\nPerderá el acceso inmediato al sistema.`
+    );
+    if (!confirmar) return;
+
+    setProcesandoId(usuario.id);
+    const { error } = await supabase.from('perfiles').delete().eq('id', usuario.id);
+    setProcesandoId(null);
+
+    if (error) {
+      if (error.code === '23503') {
+        alert(
+          'No se puede eliminar esta cuenta porque el docente ya tiene planeaciones registradas en el ciclo escolar. Primero elimina o reasigna sus planeaciones.'
+        );
+      } else {
+        alert(`Error al eliminar cuenta: ${error.message}`);
+      }
+    } else {
+      await onRecargarDatos();
+    }
+  }
+
   return (
     <div className="grid lg:grid-cols-2 gap-6">
+      {/* COLUMNA IZQUIERDA: SEMANAS ESCOLARES */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
         <h2 className="font-bold text-slate-900 flex items-center gap-2">
           <CalendarPlus className="w-5 h-5 text-emerald-600" />
@@ -144,7 +215,10 @@ export default function AdminCoordinacion({ semanas, perfiles, onRecargarDatos }
           </p>
           <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
             {semanas.map((s) => (
-              <div key={s.id} className="text-xs p-2 rounded-lg bg-slate-50 border border-slate-200 flex justify-between">
+              <div
+                key={s.id}
+                className="text-xs p-2 rounded-lg bg-slate-50 border border-slate-200 flex justify-between"
+              >
                 <span>
                   <strong>{s.codigo}</strong> ({s.rango_fechas}) — {s.mes_pestana}
                 </span>
@@ -154,6 +228,7 @@ export default function AdminCoordinacion({ semanas, perfiles, onRecargarDatos }
         </div>
       </div>
 
+      {/* COLUMNA DERECHA: PERSONAL DOCENTE, ROLES Y BAJAS */}
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
         <h2 className="font-bold text-slate-900 flex items-center gap-2">
           <UserPlus className="w-5 h-5 text-blue-600" />
@@ -205,7 +280,9 @@ export default function AdminCoordinacion({ semanas, perfiles, onRecargarDatos }
               <label className="block text-xs font-bold uppercase text-slate-500 mb-1">Rol en sistema</label>
               <select
                 value={rolDocente}
-                onChange={(e) => setRolDocente(e.target.value as 'docente' | 'coordinador' | 'directivo')}
+                onChange={(e) =>
+                  setRolDocente(e.target.value as 'docente' | 'coordinador' | 'directivo')
+                }
                 className="w-full p-2.5 rounded-lg border border-slate-300 text-sm"
               >
                 <option value="docente">Docente</option>
@@ -224,25 +301,84 @@ export default function AdminCoordinacion({ semanas, perfiles, onRecargarDatos }
           </button>
         </form>
 
-        <div className="border-t pt-4">
-          <p className="text-xs font-bold uppercase text-slate-400 mb-2 flex items-center gap-1">
-            <Users className="w-3.5 h-3.5" /> Cuentas autorizadas ({perfiles.length})
-          </p>
-          <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
-            {perfiles.map((p) => (
-              <div
-                key={p.id}
-                className="text-xs p-2 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"
-              >
-                <div className="truncate">
-                  <p className="font-bold text-slate-800 truncate">{p.nombre_completo}</p>
-                  <p className="text-slate-500 truncate">{p.correo} • {p.disciplina_principal}</p>
+        <div className="border-t pt-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-bold uppercase text-slate-400 flex items-center gap-1">
+              <Users className="w-3.5 h-3.5" /> Cuentas autorizadas ({perfilesFiltrados.length}/{perfiles.length})
+            </p>
+            <div className="relative w-full sm:w-48">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+              <input
+                type="text"
+                placeholder="Filtrar docente..."
+                value={busquedaDocente}
+                onChange={(e) => setBusquedaDocente(e.target.value)}
+                className="w-full pl-7 pr-2.5 py-1 text-xs rounded-lg border border-slate-300 outline-none focus:border-blue-600"
+              />
+            </div>
+          </div>
+
+          <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
+            {perfilesFiltrados.map((p) => {
+              const esMismoUsuario = perfilActualId === p.id;
+              return (
+                <div
+                  key={p.id}
+                  className="text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-slate-800 truncate">
+                      {p.nombre_completo}
+                      {esMismoUsuario && (
+                        <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">
+                          Tú
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-slate-500 truncate">
+                      {p.correo} • {p.disciplina_principal}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <select
+                      aria-label={`Rol de ${p.nombre_completo}`}
+                      disabled={procesandoId === p.id || esMismoUsuario}
+                      value={p.rol}
+                      onChange={(e) =>
+                        cambiarRolUsuario(
+                          p,
+                          e.target.value as 'docente' | 'coordinador' | 'directivo'
+                        )
+                      }
+                      className={`px-2 py-1 rounded-lg border text-[11px] font-bold uppercase outline-none transition ${
+                        p.rol === 'coordinador' || p.rol === 'directivo'
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                          : 'bg-white border-slate-300 text-slate-700'
+                      } disabled:opacity-60`}
+                    >
+                      <option value="docente">Docente</option>
+                      <option value="coordinador">Coordinador</option>
+                      <option value="directivo">Directivo</option>
+                    </select>
+
+                    <button
+                      type="button"
+                      disabled={procesandoId === p.id || esMismoUsuario}
+                      onClick={() => eliminarCuentaUsuario(p)}
+                      title={
+                        esMismoUsuario
+                          ? 'No puedes eliminar tu propia cuenta'
+                          : 'Eliminar cuenta autorizada'
+                      }
+                      className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
-                <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-semibold uppercase text-[10px]">
-                  {p.rol}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

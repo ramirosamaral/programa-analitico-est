@@ -778,6 +778,7 @@ async function guardarSemana(e: React.FormEvent) {
             <AdminCoordinacion
               semanas={semanas}
               perfiles={perfilesList}
+              perfilActualId={perfil?.id}
               onRecargarDatos={() =>
                 cargarCatalogos(session.user.id, session.user.email || '')
               }
