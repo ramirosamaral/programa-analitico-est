@@ -142,6 +142,10 @@ async function guardarSemana(e: React.FormEvent) {
   setGuardandoSemana(false);
   limpiarFormSemana();
 
+  if (session?.user) {
+    await cargarCatalogos(session.user.id, session.user.email || '');
+  }
+
   // Refrescar lista de semanas en toda la aplicación
   const { data } = await supabase
     .from('semanas_escolares')
@@ -779,11 +783,132 @@ async function guardarSemana(e: React.FormEvent) {
               }
             />
 
-            <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mt-6">
-              <h3 className="text-lg font-bold text-slate-800 mb-4">
-                Gestión de Semanas Escolares y Actividad Comunitaria
-              </h3>
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 mt-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h3 className="text-lg font-bold text-slate-800">
+                  Gestión de Semanas Escolares y Actividad Comunitaria
+                </h3>
+                <span className="text-xs font-semibold px-3 py-1 rounded-full bg-emerald-100 text-emerald-900">
+                  {semanas.length} semanas registradas
+                </span>
+              </div>
 
+              <form
+                onSubmit={guardarSemana}
+                className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-6 bg-slate-50 p-4 rounded-xl border border-slate-200"
+              >
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    Código
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej. S15"
+                    value={codigoSem}
+                    onChange={(e) => setCodigoSem(e.target.value)}
+                    className="w-full border border-slate-300 bg-white rounded-xl px-3 py-2 text-sm text-slate-800"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    Mes / Pestaña
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej. Diciembre"
+                    value={mesPestanaSem}
+                    onChange={(e) => setMesPestanaSem(e.target.value)}
+                    className="w-full border border-slate-300 bg-white rounded-xl px-3 py-2 text-sm text-slate-800"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    Rango de Fechas
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej. 07 al 11 de diciembre de 2026"
+                    value={rangoFechasSem}
+                    onChange={(e) => setRangoFechasSem(e.target.value)}
+                    className="w-full border border-slate-300 bg-white rounded-xl px-3 py-2 text-sm text-slate-800"
+                    required
+                  />
+                </div>
+
+                <div className="md:col-span-4">
+                  <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
+                    Actividad Comunitaria / Proyecto de Plantel (NEM)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej. Campaña escolar de cultura digital y prevención..."
+                    value={actividadComunitariaSem}
+                    onChange={(e) => setActividadComunitariaSem(e.target.value)}
+                    className="w-full border border-slate-300 bg-white rounded-xl px-3 py-2 text-sm text-slate-800"
+                  />
+                </div>
+
+                <div className="md:col-span-4 flex gap-2 justify-end pt-1">
+                  {editandoSemanaId && (
+                    <button
+                      type="button"
+                      onClick={limpiarFormSemana}
+                      className="px-4 py-2 text-xs font-bold rounded-xl border border-slate-300 bg-white text-slate-600 hover:bg-slate-100"
+                    >
+                      Cancelar edición
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={guardandoSemana}
+                    className="px-5 py-2 text-xs font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50 transition"
+                  >
+                    {guardandoSemana
+                      ? 'Guardando...'
+                      : editandoSemanaId
+                      ? 'Actualizar Semana'
+                      : 'Agregar Nueva Semana'}
+                  </button>
+                </div>
+              </form>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-600 bg-slate-50 text-xs uppercase">
+                      <th className="py-2.5 px-3">Código</th>
+                      <th className="py-2.5 px-3">Mes / Pestaña</th>
+                      <th className="py-2.5 px-3">Rango de Fechas</th>
+                      <th className="py-2.5 px-3">Actividad Comunitaria</th>
+                      <th className="py-2.5 px-3 text-right">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {semanas.map((sem) => (
+                      <tr key={sem.id} className="border-b border-slate-100 hover:bg-slate-50">
+                        <td className="py-2.5 px-3 font-bold text-slate-800">{sem.codigo}</td>
+                        <td className="py-2.5 px-3 text-slate-700">{sem.mes_pestana}</td>
+                        <td className="py-2.5 px-3 text-slate-700">{sem.rango_fechas}</td>
+                        <td className="py-2.5 px-3 text-slate-600 max-w-md truncate">
+                          {sem.actividad_comunitaria || '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => cargarSemanaEnFormulario(sem)}
+                            className="text-emerald-700 hover:underline font-bold text-xs"
+                          >
+                            Editar
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </>
         )}
